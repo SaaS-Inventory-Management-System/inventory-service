@@ -33,6 +33,22 @@ class LocationRepository(ABC):
     ) -> Location | None:
         ...
 
+    @abstractmethod
+    def get_by_id_for_share(
+        self,
+        tenant_id: UUID,
+        location_id: UUID
+    ) -> Location | None:
+        ...
+
+    @abstractmethod
+    def get_by_id_for_update(
+        self,
+        tenant_id: UUID,
+        location_id: UUID
+    ) -> Location | None:
+        ...
+
 
 class StockEventRepository(ABC):
     @abstractmethod
@@ -73,4 +89,13 @@ class StockBalanceRepository(ABC):
         tenant_id: UUID,
         location_id: UUID | None = None
     ) -> list[StockBalance]:
+        pass
+
+    @abstractmethod
+    def get_for_update(
+        self,
+        tenant_id: UUID,
+        article_id: UUID,
+        location_id: UUID
+    ) -> StockBalance:
         pass

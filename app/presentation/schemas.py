@@ -24,6 +24,7 @@ class ReceiveStockRequest(BaseModel):
     article_id: UUID
     location_id: UUID
     quantity: Decimal
+    reference: str | None = None
 
 class ConsumeStockRequest(BaseModel):
     article_id: UUID
@@ -72,6 +73,7 @@ class StockEventBaseResponse(BaseModel):
 class StockReceivedResponse(StockEventBaseResponse):
     event_type: Literal["received"] = "received"
     location_id: UUID
+    reference: str | None = None
 
 class StockConsumedResponse(StockEventBaseResponse):
     event_type: Literal["consumed"] = "consumed"

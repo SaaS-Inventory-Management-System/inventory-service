@@ -118,7 +118,7 @@ class DeleteLocation:
         self.balance_repository = balance_repository
 
     def __call__(self, tenant_id: UUID, location_id: UUID) -> None:
-        location = self.location_repository.get_by_id(
+        location = self.location_repository.get_by_id_for_update(
             tenant_id=tenant_id,
             location_id=location_id
         )

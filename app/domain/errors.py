@@ -10,3 +10,6 @@ class LocationInUseError(Exception):
 
 class InsufficientStockError(Exception):
     pass
+
+class TenantMismatchError(Exception):
+    pass

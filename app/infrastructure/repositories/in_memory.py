@@ -1,3 +1,4 @@
+from decimal import Decimal
 from uuid import UUID
 
 from app.application.ports import LocationRepository, StockEventRepository, StockBalanceRepository
@@ -92,6 +93,27 @@ class InMemoryLocationRepository(LocationRepository):
 
         return location
 
+    def get_by_id_for_share(
+        self,
+        tenant_id: UUID,
+        location_id: UUID
+    ) -> Location | None:
+
+        return self.get_by_id(
+            tenant_id=tenant_id,
+            location_id=location_id
+        )
+
+    def get_by_id_for_update(
+        self,
+        tenant_id: UUID,
+        location_id: UUID
+    ) -> Location | None:
+
+        return self.get_by_id(
+            tenant_id=tenant_id,
+            location_id=location_id
+        )
 
 class InMemoryStockEventRepository(StockEventRepository):
 
@@ -187,4 +209,27 @@ class InMemoryStockBalanceRepository(StockBalanceRepository):
                 )
             )
         ]
+
+    def get_for_update(
+        self,
+        tenant_id: UUID,
+        article_id: UUID,
+        location_id: UUID
+    ) -> StockBalance:
+
+        balance = self.get_by_ids(
+            tenant_id=tenant_id,
+            article_id=article_id,
+            location_id=location_id
+        )
+
+        if balance is not None:
+            return balance
+
+        return StockBalance(
+            tenant_id=tenant_id,
+            article_id=article_id,
+            location_id=location_id,
+            quantity=Decimal("0")
+        )
 

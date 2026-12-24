@@ -37,11 +37,12 @@ class ReceiveStock:
         tenant_id: UUID,
         article_id: UUID,
         location_id: UUID,
-        quantity: Decimal
+        quantity: Decimal,
+        reference: str | None = None
     ) -> StockBalance:
 
         # check if location exists
-        location = self.location_repository.get_by_id(
+        location = self.location_repository.get_by_id_for_share(
             tenant_id,
             location_id
         )
@@ -57,11 +58,12 @@ class ReceiveStock:
             article_id=article_id,
             location_id=location_id,
             quantity=quantity,
-            occurred_at=datetime.now(timezone.utc)
+            occurred_at=datetime.now(timezone.utc),
+            reference=reference
         )
 
         # get current balance
-        current_balance = self.balance_repository.get_by_ids(
+        current_balance = self.balance_repository.get_for_update(
             tenant_id=tenant_id,
             article_id=article_id,
             location_id=location_id
@@ -105,7 +107,7 @@ class ConsumeStock:
     ) -> StockBalance:
         
         # check if location exists
-        location = self.location_repository.get_by_id(
+        location = self.location_repository.get_by_id_for_share(
             tenant_id,
             location_id
         )
@@ -127,7 +129,7 @@ class ConsumeStock:
         )
 
         # get current balance
-        current_balance = self.balance_repository.get_by_ids(
+        current_balance = self.balance_repository.get_for_update(
             tenant_id=tenant_id,
             article_id=article_id,
             location_id=location_id
@@ -172,23 +174,18 @@ class TransferStock:
     ) -> tuple[StockBalance, StockBalance]:
 
         # check if both locations exist
-        from_location = self.location_repository.get_by_id(
-            tenant_id,
-            from_location_id
-        )
-        if from_location is None:
-            raise LocationNotFoundError(
-                f"Location with ID '{from_location_id}' does not exist."
+        location_ids = sorted([from_location_id, to_location_id])
+
+        for location_id in location_ids:
+            location = self.location_repository.get_by_id_for_share(
+                tenant_id=tenant_id,
+                location_id=location_id
             )
-        
-        to_location = self.location_repository.get_by_id(
-            tenant_id,
-            to_location_id
-        )
-        if to_location is None:
-            raise LocationNotFoundError(
-                f"Location with ID '{to_location_id}' does not exist."
-            )
+
+            if location is None:
+                raise LocationNotFoundError(
+                    f"Location '{location_id}' not found."
+                )
 
         # create the event
         event = StockTransferred(
@@ -204,16 +201,18 @@ class TransferStock:
         )
 
         # get current balances
-        current_from_balance = self.balance_repository.get_by_ids(
-            tenant_id=tenant_id,
-            article_id=article_id,
-            location_id=from_location_id
-        )
-        current_to_balance = self.balance_repository.get_by_ids(
-            tenant_id=tenant_id,
-            article_id=article_id,
-            location_id=to_location_id
-        )
+        balances = {}
+        for location_id in location_ids:
+            balance = self.balance_repository.get_for_update(
+                tenant_id=tenant_id,
+                article_id=article_id,
+                location_id=location_id
+            )
+
+            balances[location_id] = balance
+
+        current_from_balance = balances[from_location_id]
+        current_to_balance = balances[to_location_id]
 
         # calculate new balances from event 
         new_from_balance, new_to_balance = self.projector.apply_transfer(
@@ -256,7 +255,7 @@ class AdjustStock:
     ) -> StockBalance:
 
         # check if location exists
-        location = self.location_repository.get_by_id(
+        location = self.location_repository.get_by_id_for_share(
             tenant_id,
             location_id
         )
@@ -278,7 +277,7 @@ class AdjustStock:
         )
 
         # update balance
-        current_balance = self.balance_repository.get_by_ids(
+        current_balance = self.balance_repository.get_for_update(
             tenant_id=tenant_id,
             article_id=article_id,
             location_id=location_id

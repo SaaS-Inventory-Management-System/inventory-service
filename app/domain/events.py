@@ -12,6 +12,7 @@ class StockReceived:
     location_id: UUID
     quantity: Decimal
     occurred_at: datetime
+    reference: str | None = None
 
     def __post_init__(self):
         if not self.quantity.is_finite() or self.quantity <= 0:
