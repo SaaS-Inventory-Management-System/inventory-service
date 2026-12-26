@@ -2,6 +2,7 @@ import os
 import re
 import subprocess
 import sys
+from uuid import UUID
 
 import pytest
 from dotenv import load_dotenv
@@ -10,11 +11,34 @@ from sqlalchemy import create_engine, delete
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
 
+from app.application.gateway_ports import (
+    ArticleGateway,
+    ArticleGatewayError,
+)
 from app.infrastructure.database.models import (
     LocationModel,
     StockBalanceModel,
     StockEventModel,
 )
+
+
+class FakeArticleGateway(ArticleGateway):
+
+    def __init__(self):
+        self.article_exists = True
+        self.error: ArticleGatewayError | None = None
+
+    def exists(self, tenant_id: UUID, article_id: UUID) -> bool:
+        if self.error is not None:
+            raise self.error
+
+        return self.article_exists
+
+
+@pytest.fixture
+def fake_article_gateway():
+    return FakeArticleGateway()
+
 
 @pytest.fixture(scope="session")
 def pg_session_factory():
@@ -70,9 +94,12 @@ def _clear_test_data(factory):
 
 
 @pytest.fixture
-def pg_client(pg_session_factory):
+def pg_client(pg_session_factory, fake_article_gateway, monkeypatch):
+    # The lifespan creates a channel, but the fake gateway prevents real RPCs.
+    monkeypatch.setenv("PRODUCT_GRPC_TARGET", "127.0.0.1:1")
+
     from app.main import app
-    from app.presentation.dependencies import get_db
+    from app.presentation.dependencies import get_db, get_article_gateway
 
     _clear_test_data(pg_session_factory)
 
@@ -81,9 +108,14 @@ def pg_client(pg_session_factory):
         with pg_session_factory.begin() as session:
             yield session
 
+    def override_get_article_gateway():
+        return fake_article_gateway
+
     original_overrides = app.dependency_overrides.copy()
     app.dependency_overrides.clear()
     app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_article_gateway] = override_get_article_gateway
+
     try:
         with TestClient(app) as client:
             yield client

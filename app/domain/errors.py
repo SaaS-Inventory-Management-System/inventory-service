@@ -13,3 +13,6 @@ class InsufficientStockError(Exception):
 
 class TenantMismatchError(Exception):
     pass
+
+class ArticleNotFoundError(Exception):
+    pass

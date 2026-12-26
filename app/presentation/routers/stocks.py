@@ -2,7 +2,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Depends
 
-from app.domain.errors import LocationNotFoundError, InsufficientStockError
+from app.domain.errors import LocationNotFoundError, InsufficientStockError, ArticleNotFoundError
 from app.domain.events import (
     StockEvent, 
     StockTransferred,
@@ -44,7 +44,13 @@ from app.presentation.schemas import (
 from app.presentation.dependencies import (
     get_location_repository,
     get_stock_balance_repository,
-    get_stock_event_repository
+    get_stock_event_repository,
+    get_article_gateway
+)
+from app.application.gateway_ports import (
+    ArticleGateway,
+    ArticleGatewayError,
+    ArticleGatewayUnavailableError,
 )
 
 # TEMPORARY
@@ -77,13 +83,15 @@ def receive_stock(
     event_repository: StockEventRepository = Depends(get_stock_event_repository),
     balance_repository: StockBalanceRepository = Depends(get_stock_balance_repository),
     location_repository: LocationRepository = Depends(get_location_repository),
+    article_gateway: ArticleGateway = Depends(get_article_gateway),
 ):
     try:
         new_balance = ReceiveStock(
             event_repository=event_repository,
             balance_repository=balance_repository,
             location_repository=location_repository,
-            projector=projector
+            projector=projector,
+            article_gateway=article_gateway
         )(
             tenant_id=DEV_TENANT_ID,
             article_id=request.article_id,
@@ -91,12 +99,24 @@ def receive_stock(
             quantity=request.quantity
         )
 
-    except LocationNotFoundError as error:
+    except (LocationNotFoundError, ArticleNotFoundError) as error:
         raise HTTPException(
             status_code=404,
             detail=str(error)
         ) from error
-    
+
+    except ArticleGatewayUnavailableError as error:
+        raise HTTPException(
+            status_code=503,
+            detail=str(error)
+        ) from error
+
+    except ArticleGatewayError as error:
+        raise HTTPException(
+            status_code=502,
+            detail=str(error)
+        ) from error
+
     except ValueError as error:
         raise HTTPException(
             status_code=422,
@@ -202,13 +222,15 @@ def adjust_stock(
     event_repository: StockEventRepository = Depends(get_stock_event_repository),
     balance_repository: StockBalanceRepository = Depends(get_stock_balance_repository),
     location_repository: LocationRepository = Depends(get_location_repository),
+    article_gateway: ArticleGateway = Depends(get_article_gateway),
 ):
     try:
         stock_balance = AdjustStock(
             event_repository=event_repository,
             balance_repository=balance_repository,
             location_repository=location_repository,
-            projector=projector
+            projector=projector,
+            article_gateway=article_gateway
         )(
             tenant_id=DEV_TENANT_ID,
             article_id=request.article_id,
@@ -218,9 +240,21 @@ def adjust_stock(
             reference=request.reference
         )
 
-    except LocationNotFoundError as error:
+    except (LocationNotFoundError, ArticleNotFoundError) as error:
         raise HTTPException(
             status_code=404,
+            detail=str(error)
+        ) from error
+
+    except ArticleGatewayUnavailableError as error:
+        raise HTTPException(
+            status_code=503,
+            detail=str(error)
+        ) from error
+
+    except ArticleGatewayError as error:
+        raise HTTPException(
+            status_code=502,
             detail=str(error)
         ) from error
 

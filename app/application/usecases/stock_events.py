@@ -14,8 +14,10 @@ from app.application.ports import (
     StockBalanceRepository, 
     LocationRepository
 )
+from app.application.gateway_ports import ArticleGateway
 from app.domain.errors import (
     LocationNotFoundError,
+    ArticleNotFoundError
 )
 from ..projections import StockBalanceProjector
 
@@ -25,13 +27,15 @@ class ReceiveStock:
         event_repository: StockEventRepository,
         balance_repository: StockBalanceRepository,
         location_repository: LocationRepository,
-        projector: StockBalanceProjector
+        projector: StockBalanceProjector,
+        article_gateway: ArticleGateway
     ):
         self.event_repository = event_repository
         self.balance_repository = balance_repository
         self.location_repository = location_repository
         self.projector = projector
-    
+        self.article_gateway = article_gateway
+
     def __call__(
         self,
         tenant_id: UUID,
@@ -40,6 +44,12 @@ class ReceiveStock:
         quantity: Decimal,
         reference: str | None = None
     ) -> StockBalance:
+
+        # check if article exists
+        if not self.article_gateway.exists(tenant_id, article_id):
+            raise ArticleNotFoundError(
+                f"Article with ID '{article_id}' does not exist."
+            )
 
         # check if location exists
         location = self.location_repository.get_by_id_for_share(
@@ -237,12 +247,14 @@ class AdjustStock:
         location_repository: LocationRepository,
         event_repository: StockEventRepository,
         balance_repository: StockBalanceRepository,
-        projector: StockBalanceProjector
+        projector: StockBalanceProjector,
+        article_gateway: ArticleGateway
     ):
         self.location_repository = location_repository
         self.event_repository = event_repository
         self.balance_repository = balance_repository
         self.projector = projector
+        self.article_gateway = article_gateway
 
     def __call__(
         self,
@@ -253,6 +265,12 @@ class AdjustStock:
         reason: str,
         reference: str | None = None
     ) -> StockBalance:
+
+        # check if article exists
+        if not self.article_gateway.exists(tenant_id, article_id):
+            raise ArticleNotFoundError(
+                f"Article with ID '{article_id}' does not exist."
+            )
 
         # check if location exists
         location = self.location_repository.get_by_id_for_share(

@@ -1,6 +1,6 @@
 from collections.abc import Generator
 
-from fastapi import Depends
+from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
 from app.infrastructure.database.session import SessionLocal
@@ -14,6 +14,7 @@ from app.application.ports import (
     StockEventRepository,
     StockBalanceRepository
 )
+from app.application.gateway_ports import ArticleGateway
 
 def get_db() -> Generator[Session, None, None]:
     with SessionLocal.begin() as session:
@@ -33,3 +34,6 @@ def get_stock_balance_repository(
     session: Session = Depends(get_db, scope="function")
 ) -> StockBalanceRepository:
     return PostgresStockBalanceRepository(session)
+
+def get_article_gateway(request: Request) -> ArticleGateway:
+    return request.app.state.article_gateway
