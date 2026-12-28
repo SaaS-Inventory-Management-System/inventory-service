@@ -21,7 +21,7 @@ async def lifespan(app: FastAPI):
         yield
 
 
-app = FastAPI(title="Inventory Service")
+app = FastAPI(title="Inventory Service", lifespan=lifespan)
 
 register_error_handlers(app)
 
