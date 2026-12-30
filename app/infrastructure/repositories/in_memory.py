@@ -1,9 +1,15 @@
 from decimal import Decimal
 from uuid import UUID
 
-from app.application.ports import LocationRepository, StockEventRepository, StockBalanceRepository
-from app.domain.entities import Location, StockBalance
+from app.application.ports import (
+    LocationRepository, 
+    StockEventRepository, 
+    StockBalanceRepository,
+    StockMinimumRepository
+)
+from app.domain.entities import Location, StockBalance, StockMinimum
 from app.domain.events import StockEvent, StockTransferred
+
 
 class InMemoryLocationRepository(LocationRepository):
 
@@ -114,6 +120,7 @@ class InMemoryLocationRepository(LocationRepository):
             tenant_id=tenant_id,
             location_id=location_id
         )
+
 
 class InMemoryStockEventRepository(StockEventRepository):
 
@@ -233,3 +240,27 @@ class InMemoryStockBalanceRepository(StockBalanceRepository):
             quantity=Decimal("0")
         )
 
+
+class InMemoryStockMinimumRepository(StockMinimumRepository):
+
+    def __init__(self):
+        self.stock_minimums: dict[tuple[UUID, UUID], StockMinimum] = {}
+
+    def save(self, stock_minimum: StockMinimum) -> None:
+        key = (stock_minimum.tenant_id, stock_minimum.article_id)
+        self.stock_minimums[key] = stock_minimum
+
+    def get_by_article(
+        self, tenant_id: UUID, article_id: UUID
+    ) -> StockMinimum | None:
+        return self.stock_minimums.get((tenant_id, article_id))
+
+    def list_minimums(self, tenant_id: UUID) -> list[StockMinimum]:
+        return [
+            minimum
+            for minimum in self.stock_minimums.values()
+            if minimum.tenant_id == tenant_id
+        ]
+
+    def delete(self, tenant_id: UUID, article_id: UUID) -> bool:
+        return self.stock_minimums.pop((tenant_id, article_id), None) is not None

@@ -1,8 +1,9 @@
+from decimal import Decimal
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, Response
 
-from app.domain.errors import LocationNotFoundError, InsufficientStockError, ArticleNotFoundError
+from app.domain.errors import LocationNotFoundError, InsufficientStockError, ArticleNotFoundError, StockMinimumNotFoundError
 from app.domain.events import (
     StockEvent, 
     StockTransferred,
@@ -22,11 +23,18 @@ from app.application.usecases.stock_balances import (
     GetStockHistory,
     RebuildStockBalances
 )
+from app.application.usecases.stock_minimums import (
+    SetStockMinimum,
+    GetStockMinimum,
+    ListStockMinimums,
+    RemoveStockMinimum
+)
 from app.application.projections import StockBalanceProjector
 from app.application.ports import (
     LocationRepository,
     StockBalanceRepository,
-    StockEventRepository
+    StockEventRepository,
+    StockMinimumRepository
 )
 from app.presentation.schemas import (
     StockBalanceResponse,
@@ -39,13 +47,16 @@ from app.presentation.schemas import (
     StockReceivedResponse,
     StockEventResponse,
     StockTransferredResponse,
-    StockAdjustedResponse
+    StockAdjustedResponse,
+    StockMinimumResponse,
+    SetStockMinimumRequest
 )
 from app.presentation.dependencies import (
     get_location_repository,
     get_stock_balance_repository,
     get_stock_event_repository,
-    get_article_gateway
+    get_article_gateway,
+    get_stock_minimum_repository
 )
 from app.application.gateway_ports import (
     ArticleGateway,
@@ -76,6 +87,8 @@ def stock_event_to_response(event: StockEvent) -> StockEventResponse:
 
 router = APIRouter(prefix="/stock", tags=["Stock"])
 
+
+# STOCK EVENTS
 @router.post("/receive", response_model=StockBalanceResponse, status_code=200)
 def receive_stock(
     request: ReceiveStockRequest,
@@ -266,6 +279,8 @@ def adjust_stock(
 
     return stock_balance
 
+
+# STOCK BALANCES
 @router.get("/balances/{location_id}/{article_id}", response_model=StockBalanceResponse, status_code=200)
 def get_stock(
     location_id: UUID, 
@@ -351,3 +366,87 @@ def preview_stock_replay(
         event_repository=event_repository,
         projector=projector
     )(tenant_id=DEV_TENANT_ID)
+
+
+# STOCK MINIMUMS
+@router.put("/minimums/{article_id}", response_model=StockMinimumResponse, status_code=200)
+def set_stock_minimum(
+    article_id: UUID,
+    request: SetStockMinimumRequest,
+    repository: StockMinimumRepository = Depends(get_stock_minimum_repository),
+    article_gateway: ArticleGateway = Depends(get_article_gateway)
+):
+    try:
+        stock_minimum = SetStockMinimum(repository, article_gateway)(
+            tenant_id=DEV_TENANT_ID,
+            article_id=article_id,
+            minimum_quantity=request.minimum_quantity
+        )
+
+    except ArticleNotFoundError as error:
+        raise HTTPException(
+            status_code=404,
+            detail=str(error)
+        ) from error
+
+    except ArticleGatewayUnavailableError as error:
+        raise HTTPException(
+            status_code=503,
+            detail=str(error)
+        ) from error
+
+    except ArticleGatewayError as error:
+        raise HTTPException(
+            status_code=502,
+            detail=str(error)
+        ) from error
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=422,
+            detail=str(error)
+        ) from error
+
+    return stock_minimum
+
+@router.get("/minimums/{article_id}", response_model=StockMinimumResponse, status_code=200)
+def get_stock_minimum(
+    article_id: UUID,
+    repository: StockMinimumRepository = Depends(get_stock_minimum_repository),
+):
+    try:
+        stock_minimum = GetStockMinimum(repository)(
+            tenant_id=DEV_TENANT_ID,
+            article_id=article_id
+        )
+
+    except StockMinimumNotFoundError as error:
+        raise HTTPException(
+            status_code=404,
+            detail=str(error)
+        ) from error
+
+    return stock_minimum
+        
+@router.get("/minimums", response_model=list[StockMinimumResponse], status_code=200)
+def list_stock_minimums(repository: StockMinimumRepository = Depends(get_stock_minimum_repository)):
+    return ListStockMinimums(repository)(tenant_id=DEV_TENANT_ID)
+
+@router.delete("/minimums/{article_id}", status_code=204)
+def remove_stock_minimum(
+    article_id: UUID,
+    repository: StockMinimumRepository = Depends(get_stock_minimum_repository)
+):
+    try:
+        RemoveStockMinimum(repository)(
+            tenant_id=DEV_TENANT_ID,
+            article_id=article_id
+        )
+
+    except StockMinimumNotFoundError as error:
+        raise HTTPException(
+            status_code=404,
+            detail=str(error)
+        ) from error
+
+    return Response(status_code=204)

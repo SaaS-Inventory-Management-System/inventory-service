@@ -7,12 +7,14 @@ from app.infrastructure.database.session import SessionLocal
 from app.infrastructure.repositories.postgres import (
     PostgresLocationRepository,
     PostgresStockEventRepository,
-    PostgresStockBalanceRepository
+    PostgresStockBalanceRepository,
+    PostgresStockMinimumRepository
 )
 from app.application.ports import (
     LocationRepository,
     StockEventRepository,
-    StockBalanceRepository
+    StockBalanceRepository,
+    StockMinimumRepository
 )
 from app.application.gateway_ports import ArticleGateway
 
@@ -34,6 +36,11 @@ def get_stock_balance_repository(
     session: Session = Depends(get_db, scope="function")
 ) -> StockBalanceRepository:
     return PostgresStockBalanceRepository(session)
+
+def get_stock_minimum_repository(
+    session: Session = Depends(get_db, scope="function")
+) -> StockMinimumRepository:
+    return PostgresStockMinimumRepository(session)
 
 def get_article_gateway(request: Request) -> ArticleGateway:
     return request.app.state.article_gateway

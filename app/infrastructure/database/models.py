@@ -9,6 +9,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 class Base(DeclarativeBase):
     pass
 
+
 class LocationModel(Base):
     __tablename__ = "locations"
     
@@ -236,5 +237,29 @@ class StockBalanceModel(Base):
         CheckConstraint(
             "quantity >= 0",
             name="ck_balances_nonnegative_quantity"
+        ),
+    )
+
+
+class StockMinimumModel(Base):
+    __tablename__ = "stock_minimums"
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        primary_key=True
+    )
+    article_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        primary_key=True
+    )
+    minimum_quantity: Mapped[Decimal] = mapped_column(
+        Numeric(20, 6),
+        nullable=False
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "minimum_quantity > 0",
+            name="ck_stock_minimums_positive_quantity"
         ),
     )

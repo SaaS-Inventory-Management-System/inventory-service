@@ -35,3 +35,18 @@ class StockBalance:
     def __post_init__(self):
         if not self.quantity.is_finite() or self.quantity < 0:
             raise ValueError("Quantity must be a non-negative, finite number.")
+
+@dataclass(frozen=True)
+class StockMinimum:
+    tenant_id: UUID
+    article_id: UUID
+    minimum_quantity: Decimal
+
+    def __post_init__(self):
+        if (
+            not self.minimum_quantity.is_finite()
+            or self.minimum_quantity <= 0
+        ):
+            raise ValueError(
+                "Minimum quantity must be a positive finite number."
+            )

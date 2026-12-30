@@ -108,3 +108,18 @@ StockEventResponse: TypeAlias = Annotated[
     | StockAdjustedResponse,
     Field(discriminator="event_type")
 ]
+
+# STOCK MINIMUMS
+class SetStockMinimumRequest(BaseModel):
+    minimum_quantity: Decimal = Field(
+        gt=0,
+        max_digits=20,
+        decimal_places=6
+    )
+
+class StockMinimumResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    tenant_id: UUID
+    article_id: UUID
+    minimum_quantity: Decimal

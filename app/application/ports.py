@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 from uuid import UUID
 
-from ..domain.entities import Location, StockBalance
+from ..domain.entities import Location, StockBalance, StockMinimum
 from ..domain.events import StockEvent
 
 class LocationRepository(ABC):
@@ -99,3 +99,24 @@ class StockBalanceRepository(ABC):
         location_id: UUID
     ) -> StockBalance:
         pass
+
+
+class StockMinimumRepository(ABC):
+
+    @abstractmethod
+    def save(self, stock_minimum: StockMinimum) -> None:
+        ...
+
+    @abstractmethod
+    def get_by_article(
+        self, tenant_id: UUID, article_id: UUID
+    ) -> StockMinimum | None:
+        ...
+
+    @abstractmethod
+    def list_minimums(self, tenant_id: UUID) -> list[StockMinimum]:
+        ...
+
+    @abstractmethod
+    def delete(self, tenant_id: UUID, article_id: UUID) -> bool:
+        ...

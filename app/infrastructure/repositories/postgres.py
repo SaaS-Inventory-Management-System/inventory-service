@@ -1,22 +1,24 @@
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import select, func, or_
+from sqlalchemy import select, func, or_, delete
 from sqlalchemy.orm import Session
 from sqlalchemy.dialects.postgresql import insert
 
-from app.domain.entities import Location, StockBalance
+from app.domain.entities import Location, StockBalance, StockMinimum
 from app.domain.events import StockEvent
 from app.domain.errors import TenantMismatchError
 from app.application.ports import (
     LocationRepository, 
     StockBalanceRepository, 
-    StockEventRepository
+    StockEventRepository,
+    StockMinimumRepository
 )
 from app.infrastructure.database.models import (
     LocationModel, 
     StockBalanceModel, 
-    StockEventModel
+    StockEventModel,
+    StockMinimumModel
 )
 from app.domain.events import (
     StockEvent,
@@ -472,3 +474,72 @@ class PostgresStockEventRepository(StockEventRepository):
         models = self.session.scalars(stmt).all()
 
         return [self._to_domain(model) for model in models]
+
+
+class PostgresStockMinimumRepository(StockMinimumRepository):
+
+    def __init__(self, session: Session):
+        self.session = session
+
+    @staticmethod
+    def _to_domain(model: StockMinimumModel) -> StockMinimum:
+        return StockMinimum(
+            tenant_id=model.tenant_id,
+            article_id=model.article_id,
+            minimum_quantity=model.minimum_quantity
+        )
+
+    def save(self, stock_minimum: StockMinimum) -> None:
+        stmt = insert(StockMinimumModel).values(
+            tenant_id=stock_minimum.tenant_id,
+            article_id=stock_minimum.article_id,
+            minimum_quantity=stock_minimum.minimum_quantity
+        )
+
+        stmt = stmt.on_conflict_do_update(
+            index_elements=["tenant_id", "article_id"],
+            set_={
+                "minimum_quantity": stmt.excluded.minimum_quantity
+            }
+        )
+
+        self.session.execute(stmt)
+        
+    def get_by_article(self, tenant_id: UUID, article_id: UUID) -> StockMinimum | None:
+        stmt = (
+            select(StockMinimumModel)
+            .where(
+                StockMinimumModel.tenant_id == tenant_id,
+                StockMinimumModel.article_id == article_id
+            )
+        )
+        model = self.session.scalar(stmt)
+        
+        if model is None:
+            return None
+
+        return self._to_domain(model)
+
+    def list_minimums(self, tenant_id: UUID) -> list[StockMinimum]:
+        stmt = (
+            select(StockMinimumModel)
+            .where(
+                StockMinimumModel.tenant_id == tenant_id
+            )
+        )
+
+        models = self.session.scalars(stmt).all()
+                
+        return [self._to_domain(model) for model in models]
+    
+    def delete(self, tenant_id: UUID, article_id: UUID) -> bool:
+        stmt = (
+            delete(StockMinimumModel)
+            .where(
+                StockMinimumModel.tenant_id == tenant_id,
+                StockMinimumModel.article_id == article_id
+            )
+            .returning(StockMinimumModel.article_id)
+        )
+
+        return self.session.scalar(stmt) is not None

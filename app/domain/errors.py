@@ -16,3 +16,6 @@ class TenantMismatchError(Exception):
 
 class ArticleNotFoundError(Exception):
     pass
+
+class StockMinimumNotFoundError(Exception):
+    pass
