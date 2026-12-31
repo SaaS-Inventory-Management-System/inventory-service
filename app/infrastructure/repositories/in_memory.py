@@ -9,6 +9,7 @@ from app.application.ports import (
 )
 from app.domain.entities import Location, StockBalance, StockMinimum
 from app.domain.events import StockEvent, StockTransferred
+from app.application.outbox import OutboxRepository, OutboxEvent
 
 
 class InMemoryLocationRepository(LocationRepository):
@@ -240,6 +241,20 @@ class InMemoryStockBalanceRepository(StockBalanceRepository):
             quantity=Decimal("0")
         )
 
+    def get_total_quantity(self, tenant_id: UUID, article_id: UUID) -> Decimal:
+        return sum(
+            (
+                balance.quantity
+                for balance in self._balances.values()
+                if balance.tenant_id == tenant_id
+                and balance.article_id == article_id
+            ),
+            Decimal("0")
+        )
+
+    def lock_article(self, tenant_id: UUID, article_id: UUID) -> None:
+        pass
+
 
 class InMemoryStockMinimumRepository(StockMinimumRepository):
 
@@ -264,3 +279,12 @@ class InMemoryStockMinimumRepository(StockMinimumRepository):
 
     def delete(self, tenant_id: UUID, article_id: UUID) -> bool:
         return self.stock_minimums.pop((tenant_id, article_id), None) is not None
+
+
+class InMemoryOutboxRepository(OutboxRepository):
+
+    def __init__(self):
+        self.events: list[OutboxEvent] = []
+
+    def append(self, event: OutboxEvent) -> None:
+        self.events.append(event)

@@ -1,4 +1,5 @@
 from decimal import Decimal
+from hashlib import blake2b
 from uuid import UUID
 
 from sqlalchemy import select, func, or_, delete
@@ -18,8 +19,10 @@ from app.infrastructure.database.models import (
     LocationModel, 
     StockBalanceModel, 
     StockEventModel,
-    StockMinimumModel
+    StockMinimumModel,
+    OutboxEventModel
 )
+from app.application.outbox import OutboxRepository, OutboxEvent
 from app.domain.events import (
     StockEvent,
     StockReceived,
@@ -332,6 +335,31 @@ class PostgresStockBalanceRepository(StockBalanceRepository):
 
         return self._to_domain(model)
 
+    def get_total_quantity(self, tenant_id: UUID, article_id: UUID) -> Decimal:
+        stmt = (
+            select(func.sum(StockBalanceModel.quantity))
+            .where(
+                StockBalanceModel.tenant_id == tenant_id,
+                StockBalanceModel.article_id == article_id
+            )
+        )
+
+        total = self.session.scalar(stmt)
+
+        return total if total is not None else Decimal("0")
+
+    def lock_article(self, tenant_id: UUID, article_id: UUID) -> None:
+        digest = blake2b(
+            tenant_id.bytes + article_id.bytes,
+            digest_size=8
+        ).digest()
+
+        lock_key = int.from_bytes(digest, byteorder="big", signed=True)
+
+        self.session.execute(
+            select(func.pg_advisory_xact_lock(lock_key))
+        )
+
 
 class PostgresStockEventRepository(StockEventRepository):
 
@@ -512,7 +540,9 @@ class PostgresStockMinimumRepository(StockMinimumRepository):
                 StockMinimumModel.tenant_id == tenant_id,
                 StockMinimumModel.article_id == article_id
             )
+            .execution_options(populate_existing=True)
         )
+        
         model = self.session.scalar(stmt)
         
         if model is None:
@@ -543,3 +573,21 @@ class PostgresStockMinimumRepository(StockMinimumRepository):
         )
 
         return self.session.scalar(stmt) is not None
+
+
+class PostgresOutboxRepository(OutboxRepository):
+
+    def __init__(self, session: Session):
+        self.session = session
+
+    def append(self, event: OutboxEvent) -> None:
+        model = OutboxEventModel(
+            id=event.id,
+            event_type=event.event_type,
+            payload=event.payload,
+            occurred_at=event.occurred_at,
+            published_at=None
+        )
+
+        self.session.add(model)
+        self.session.flush()

@@ -20,6 +20,10 @@ from app.infrastructure.database.models import (
     StockBalanceModel,
     StockEventModel,
 )
+from app.infrastructure.database.models import (
+    OutboxEventModel,
+    StockMinimumModel
+)
 
 
 class FakeArticleGateway(ArticleGateway):
@@ -78,7 +82,11 @@ def pg_session_factory():
             "options": "-c lock_timeout=10000 -c statement_timeout=15000",
         },
     )
-    factory = sessionmaker(bind=engine, expire_on_commit=False)
+    factory = sessionmaker(
+        bind=engine,
+        autoflush=False,
+        expire_on_commit=False
+    )
     try:
         yield factory
     finally:
@@ -86,8 +94,9 @@ def pg_session_factory():
 
 
 def _clear_test_data(factory):
-    # Foreign keys: delete events and balances before locations.
     with factory.begin() as session:
+        session.execute(delete(OutboxEventModel))
+        session.execute(delete(StockMinimumModel))
         session.execute(delete(StockEventModel))
         session.execute(delete(StockBalanceModel))
         session.execute(delete(LocationModel))

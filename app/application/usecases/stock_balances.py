@@ -17,7 +17,7 @@ from app.application.ports import (
 from app.domain.errors import (
     LocationNotFoundError,
 )
-from ..projections import StockBalanceProjector
+from ..stock_balance_projector import StockBalanceProjector
 
 class GetStockBalance:
     def __init__(

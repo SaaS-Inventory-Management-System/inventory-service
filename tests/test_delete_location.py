@@ -8,7 +8,7 @@ import pytest
 
 from app.application.usecases.locations import DeleteLocation
 from app.application.usecases.stock_balances import GetStockHistory, RebuildStockBalances
-from app.application.projections import StockBalanceProjector
+from app.application.stock_balance_projector import StockBalanceProjector
 from app.domain.entities import Location, StockBalance
 from app.domain.errors import LocationInUseError, LocationNotFoundError
 from app.domain.events import StockReceived, StockConsumed

@@ -5,7 +5,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.application.projections import StockBalanceProjector
+from app.application.stock_balance_projector import StockBalanceProjector
 from app.domain.entities import Location
 from app.infrastructure.repositories.in_memory import (
     InMemoryLocationRepository,

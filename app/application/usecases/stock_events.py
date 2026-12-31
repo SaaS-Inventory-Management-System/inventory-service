@@ -15,11 +15,13 @@ from app.application.ports import (
     LocationRepository
 )
 from app.application.gateway_ports import ArticleGateway
+from app.application.stock_minimum_monitor import StockMinimumMonitor
 from app.domain.errors import (
     LocationNotFoundError,
     ArticleNotFoundError
 )
-from ..projections import StockBalanceProjector
+from ..stock_balance_projector import StockBalanceProjector
+
 
 class ReceiveStock:
     def __init__(
@@ -50,6 +52,9 @@ class ReceiveStock:
             raise ArticleNotFoundError(
                 f"Article with ID '{article_id}' does not exist."
             )
+
+        # lock article-level stock
+        self.balance_repository.lock_article(tenant_id, article_id)
 
         # check if location exists
         location = self.location_repository.get_by_id_for_share(
@@ -99,12 +104,14 @@ class ConsumeStock:
         event_repository: StockEventRepository,
         balance_repository: StockBalanceRepository,
         location_repository: LocationRepository,
-        projector: StockBalanceProjector
+        projector: StockBalanceProjector,
+        minimum_monitor: StockMinimumMonitor
     ):
         self.event_repository = event_repository
         self.balance_repository = balance_repository
         self.location_repository = location_repository
         self.projector = projector
+        self.minimum_monitor = minimum_monitor
     
     def __call__(
         self,
@@ -115,7 +122,9 @@ class ConsumeStock:
         reason: str | None = None,
         reference: str | None = None
     ) -> StockBalance:
-        
+        # lock article-level stock
+        self.balance_repository.lock_article(tenant_id, article_id)
+
         # check if location exists
         location = self.location_repository.get_by_id_for_share(
             tenant_id,
@@ -125,6 +134,12 @@ class ConsumeStock:
             raise LocationNotFoundError(
                 f"Location with ID '{location_id}' does not exist."
             )
+
+        # get minimum quantity
+        previous_state = self.minimum_monitor.capture(
+            tenant_id,
+            article_id
+        )
 
         # create the event
         event = StockConsumed(
@@ -156,6 +171,14 @@ class ConsumeStock:
 
         # save new balance
         self.balance_repository.save(new_balance)
+
+        # check if stock has fallen below the minimum
+        if previous_state is not None:
+            self.minimum_monitor.check_after_change(
+                tenant_id,
+                article_id,
+                previous_state
+            )
 
         return new_balance
 
@@ -248,13 +271,15 @@ class AdjustStock:
         event_repository: StockEventRepository,
         balance_repository: StockBalanceRepository,
         projector: StockBalanceProjector,
-        article_gateway: ArticleGateway
+        article_gateway: ArticleGateway,
+        minimum_monitor: StockMinimumMonitor
     ):
         self.location_repository = location_repository
         self.event_repository = event_repository
         self.balance_repository = balance_repository
         self.projector = projector
         self.article_gateway = article_gateway
+        self.minimum_monitor = minimum_monitor
 
     def __call__(
         self,
@@ -272,6 +297,9 @@ class AdjustStock:
                 f"Article with ID '{article_id}' does not exist."
             )
 
+        # lock article-level stock
+        self.balance_repository.lock_article(tenant_id, article_id)
+
         # check if location exists
         location = self.location_repository.get_by_id_for_share(
             tenant_id,
@@ -281,7 +309,13 @@ class AdjustStock:
             raise LocationNotFoundError(
                 f"Location with ID '{location_id}' does not exist."
             )
-        
+
+        # get minimum quantity
+        previous_state = self.minimum_monitor.capture(
+            tenant_id,
+            article_id
+        )
+            
         # create the event   
         event = StockAdjusted(
             id=uuid4(),
@@ -310,5 +344,13 @@ class AdjustStock:
         
         # save new balance
         self.balance_repository.save(new_balance)
+
+        # check if stock has fallen below the minimum
+        if previous_state is not None:
+            self.minimum_monitor.check_after_change(
+                tenant_id,
+                article_id,
+                previous_state
+            )
 
         return new_balance

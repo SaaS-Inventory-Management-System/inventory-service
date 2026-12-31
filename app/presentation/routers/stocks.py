@@ -29,7 +29,8 @@ from app.application.usecases.stock_minimums import (
     ListStockMinimums,
     RemoveStockMinimum
 )
-from app.application.projections import StockBalanceProjector
+from app.application.stock_balance_projector import StockBalanceProjector
+from app.application.stock_minimum_monitor import StockMinimumMonitor
 from app.application.ports import (
     LocationRepository,
     StockBalanceRepository,
@@ -56,7 +57,8 @@ from app.presentation.dependencies import (
     get_stock_balance_repository,
     get_stock_event_repository,
     get_article_gateway,
-    get_stock_minimum_repository
+    get_stock_minimum_repository,
+    get_stock_minimum_monitor
 )
 from app.application.gateway_ports import (
     ArticleGateway,
@@ -145,13 +147,15 @@ def consume_stock(
     event_repository: StockEventRepository = Depends(get_stock_event_repository),
     balance_repository: StockBalanceRepository = Depends(get_stock_balance_repository),
     location_repository: LocationRepository = Depends(get_location_repository),
+    minimum_monitor: StockMinimumMonitor = Depends(get_stock_minimum_monitor)
 ):
     try:
         new_balance = ConsumeStock(
             event_repository=event_repository,
             balance_repository=balance_repository,
             location_repository=location_repository,
-            projector=projector
+            projector=projector,
+            minimum_monitor=minimum_monitor
         )(
             tenant_id=DEV_TENANT_ID,
             article_id=request.article_id,
@@ -236,6 +240,7 @@ def adjust_stock(
     balance_repository: StockBalanceRepository = Depends(get_stock_balance_repository),
     location_repository: LocationRepository = Depends(get_location_repository),
     article_gateway: ArticleGateway = Depends(get_article_gateway),
+    minimum_monitor: StockMinimumMonitor = Depends(get_stock_minimum_monitor)
 ):
     try:
         stock_balance = AdjustStock(
@@ -243,7 +248,8 @@ def adjust_stock(
             balance_repository=balance_repository,
             location_repository=location_repository,
             projector=projector,
-            article_gateway=article_gateway
+            article_gateway=article_gateway,
+            minimum_monitor=minimum_monitor
         )(
             tenant_id=DEV_TENANT_ID,
             article_id=request.article_id,
@@ -374,10 +380,17 @@ def set_stock_minimum(
     article_id: UUID,
     request: SetStockMinimumRequest,
     repository: StockMinimumRepository = Depends(get_stock_minimum_repository),
-    article_gateway: ArticleGateway = Depends(get_article_gateway)
+    article_gateway: ArticleGateway = Depends(get_article_gateway),
+    balance_repository: StockBalanceRepository = Depends(get_stock_balance_repository),
+    minimum_monitor: StockMinimumMonitor = Depends(get_stock_minimum_monitor)
 ):
     try:
-        stock_minimum = SetStockMinimum(repository, article_gateway)(
+        stock_minimum = SetStockMinimum(
+            repository=repository, 
+            article_gateway=article_gateway,
+            balance_repository=balance_repository,
+            minimum_monitor=minimum_monitor
+        )(
             tenant_id=DEV_TENANT_ID,
             article_id=article_id,
             minimum_quantity=request.minimum_quantity
@@ -435,10 +448,11 @@ def list_stock_minimums(repository: StockMinimumRepository = Depends(get_stock_m
 @router.delete("/minimums/{article_id}", status_code=204)
 def remove_stock_minimum(
     article_id: UUID,
-    repository: StockMinimumRepository = Depends(get_stock_minimum_repository)
+    repository: StockMinimumRepository = Depends(get_stock_minimum_repository),
+    balance_repository: StockBalanceRepository = Depends(get_stock_balance_repository)
 ):
     try:
-        RemoveStockMinimum(repository)(
+        RemoveStockMinimum(repository, balance_repository)(
             tenant_id=DEV_TENANT_ID,
             article_id=article_id
         )

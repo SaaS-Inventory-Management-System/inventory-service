@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from decimal import Decimal
 from uuid import UUID
 
 from ..domain.entities import Location, StockBalance, StockMinimum
@@ -99,6 +100,18 @@ class StockBalanceRepository(ABC):
         location_id: UUID
     ) -> StockBalance:
         pass
+
+    @abstractmethod
+    def get_total_quantity(
+        self, 
+        tenant_id: UUID, 
+        article_id: UUID
+    ) -> Decimal:
+        ...
+
+    @abstractmethod
+    def lock_article(self, tenant_id: UUID, article_id: UUID) -> None:
+        ...
 
 
 class StockMinimumRepository(ABC):

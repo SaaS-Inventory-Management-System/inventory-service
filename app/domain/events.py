@@ -5,6 +5,15 @@ from typing import TypeAlias
 from uuid import UUID
 
 @dataclass(frozen=True)
+class StockBelowMinimum:
+    id: UUID
+    tenant_id: UUID
+    article_id: UUID
+    total_quantity: Decimal
+    minimum_quantity: Decimal
+    occurred_at: datetime
+    
+@dataclass(frozen=True)
 class StockReceived:
     id: UUID
     tenant_id: UUID

@@ -13,7 +13,7 @@ from app.application.usecases.stock_balances import (
     GetStockHistory,
     RebuildStockBalances,
 )
-from app.application.projections import StockBalanceProjector
+from app.application.stock_balance_projector import StockBalanceProjector
 from app.domain.entities import Location
 from app.domain.errors import LocationNotFoundError
 from app.domain.events import StockAdjusted

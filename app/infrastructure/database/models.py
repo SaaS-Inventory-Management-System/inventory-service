@@ -1,9 +1,11 @@
 from datetime import datetime
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import DateTime, String, Uuid, UniqueConstraint, ForeignKeyConstraint, Index, func, Numeric, CheckConstraint,  BigInteger, Identity
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.dialects.postgresql import JSONB
 
 
 class Base(DeclarativeBase):
@@ -261,5 +263,39 @@ class StockMinimumModel(Base):
         CheckConstraint(
             "minimum_quantity > 0",
             name="ck_stock_minimums_positive_quantity"
+        ),
+    )
+
+
+class OutboxEventModel(Base):
+    __tablename__ = "outbox_events"
+
+    id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        primary_key=True
+    )
+    event_type: Mapped[str] = mapped_column(
+        String(100),
+        nullable=False
+    )
+    payload: Mapped[dict[str, Any]] = mapped_column(
+        JSONB,
+        nullable=False
+    )
+    occurred_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False
+    )
+    published_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True
+    )
+
+    __table_args__ = (
+        Index(
+            "ix_outbox_events_unpublished",
+            "occurred_at",
+            "id",
+            postgresql_where=published_at.is_(None)
         ),
     )

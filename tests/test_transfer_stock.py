@@ -6,7 +6,7 @@ from uuid import uuid4
 import pytest
 
 from app.application.usecases.stock_events import ReceiveStock, TransferStock
-from app.application.projections import StockBalanceProjector
+from app.application.stock_balance_projector import StockBalanceProjector
 from app.domain.entities import Location
 from app.domain.errors import InsufficientStockError, LocationNotFoundError
 from app.domain.events import StockTransferred
